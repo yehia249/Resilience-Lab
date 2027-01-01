@@ -1,6 +1,6 @@
 # 90-second demo
 
-Use the public Pages site for a recording-based demonstration. Keep the Replay banner visible. Playback starts automatically and loops. For a live demonstration, start the local system and open localhost:8088; the public site has no Live/local tab or shop.
+Use the public Pages site for a recording-based demonstration. Keep the Replay banner visible. Playback starts automatically and stops on the final result. For a live demonstration, start the local system and open localhost:8088; the public site has no Live/local tab or shop.
 
 - 0–12 s: “This dashboard replays measurements captured from my real local Kubernetes system. Capture date and run ID are shown. The payment processor is simulated.”
 - 12–30 s: Select Kill payment. Play at 2x or 4x and point to the actual service state, request metrics and event log.

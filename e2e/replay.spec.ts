@@ -82,3 +82,18 @@ test('public replay is labelled, uses real files, plays each fault and never con
   await page.screenshot({ path: 'test-results/replay-mobile.png', fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+test('replay holds the measured result until the viewer restarts', async ({ page }) => {
+  test.skip(process.env.RUN_REPLAY_E2E !== 'true', 'Requires replay build');
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Show result' }).click();
+  await expect(page.locator('.readout strong')).toContainText('Recovered in');
+  const slider = page.getByRole('slider', { name: 'Replay position' });
+  await slider.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Start replay' }).click();
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
+  await expect(page.locator('.replay-progress')).toContainText('Replay complete');
+  await page.getByRole('button', { name: 'Review fault' }).click();
+  await expect(page.locator('.milestones [aria-current]')).toHaveText('Fault active');
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await expect(page.locator('.milestones [aria-current]')).toHaveText('Before test');
+});

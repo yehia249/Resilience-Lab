@@ -227,3 +227,193 @@ header {
     flex: 1;
   }
 }
+.player-controls {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.player-controls button,
+.player-controls select,
+.player-controls .playback-primary {
+  min-height: 41px;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.player-controls label {
+  gap: 6px;
+  font-size: 12px;
+}
+.player-controls svg {
+  width: 16px;
+  height: 16px;
+}
+.replay-banner {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.run-status {
+  --phase: var(--cyan);
+  margin-bottom: 12px;
+}
+.run-status[data-phase='1'] {
+  --phase: var(--red);
+}
+.run-status[data-phase='2'] {
+  --phase: var(--amber);
+}
+.run-status[data-phase='3'] {
+  --phase: var(--green);
+}
+.milestones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.milestones span {
+  padding: 6px 0;
+  border-top: 3px solid var(--border);
+}
+.milestones span[aria-current] {
+  border-color: var(--phase);
+  color: var(--phase);
+  font-weight: 700;
+}
+.readout,
+.marker-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.readout strong {
+  font-size: 18px;
+  color: var(--phase);
+  letter-spacing: -0.4px;
+}
+.run-status p {
+  margin: 5px 0 7px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  min-height: 2.9em;
+}
+.replay-progress input {
+  accent-color: var(--phase);
+  cursor: pointer;
+  min-width: 30px;
+}
+.replay-progress button {
+  border: 1px solid var(--border);
+  background: var(--inner);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.marker-key {
+  justify-content: flex-start;
+  font-size: 10px;
+  gap: 12px;
+  color: var(--muted);
+}
+.marker-key i {
+  border-left: 2px dashed;
+  margin-right: 5px;
+}
+.chart-card .section-heading {
+  margin-bottom: 13px;
+}
+@media (max-width: 900px) {
+  .player-controls {
+    width: 100%;
+  }
+  .player-controls .playback-primary {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 580px) {
+  .hero {
+    padding: 10px 0;
+  }
+  .hero p,
+  .mode-row > span:first-child,
+  .chart-card > .micro {
+    display: none;
+  }
+  .mode-row {
+    margin: 0 0 6px;
+  }
+  .replay-banner {
+    padding: 10px;
+    gap: 9px;
+    margin-bottom: 9px;
+  }
+  .replay-banner strong {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .player-controls {
+    gap: 4px;
+  }
+  .player-controls button,
+  .player-controls select,
+  .player-controls .playback-primary {
+    font-size: 11px;
+    padding: 6px;
+    min-height: 34px;
+  }
+  .player-controls button svg,
+  .playback-restart span {
+    display: none;
+  }
+  .milestones {
+    font-size: 9px;
+  }
+  .readout strong {
+    font-size: 15px;
+  }
+  .run-status p {
+    font-size: 11px;
+  }
+  .legend,
+  .marker-key {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 9px;
+  }
+  .replay-progress {
+    gap: 4px;
+  }
+  .replay-progress button {
+    font-size: 10px;
+    padding: 6px;
+  }
+}
+.player-controls button[hidden] {
+  display: none;
+}
+@media (min-width: 901px) {
+  .hero {
+    padding: 12px 0;
+  }
+  .hero p {
+    display: none;
+  }
+  .chart-card {
+    padding: 18px 20px;
+  }
+  .mode-row {
+    margin-bottom: 9px;
+  }
+}

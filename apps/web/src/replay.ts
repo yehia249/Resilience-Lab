@@ -10,7 +10,7 @@ const base = import.meta.env.BASE_URL;
 export function useReplay(enabled: boolean) {
   const [index, setIndex] = useState<RecordingIndex | null>(null);
   const [recording, setRecording] = useState<Recording | null>(null);
-  const [position, setPosition] = useState(0);
+  const [clock, setClock] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(2);
   const [error, setError] = useState('');
@@ -25,7 +25,7 @@ export function useReplay(enabled: boolean) {
       const data = await loadReplayData<Recording>(base + summary.file, 'recording');
       if (version !== requestVersion.current) return;
       setRecording(data);
-      setPosition(0);
+      setClock(data.frames[0].ts);
       setPlaying(play);
     } catch (e) {
       if (version === requestVersion.current) setError((e as Error).message);
@@ -57,17 +57,38 @@ export function useReplay(enabled: boolean) {
       active = false;
     };
   }, [enabled]);
+  const end = recording?.frames.at(-1)?.ts ?? 0;
+  const finished = !!recording && clock >= end;
+  const position = recording
+    ? Math.max(
+        0,
+        recording.frames.reduce((i, f, j) => (f.ts <= clock ? j : i), 0),
+      )
+    : 0;
+  const clearedAt =
+    recording?.frames.find((f) => f.ts >= recording.faultStartedAt && !f.fault)?.ts ?? end;
+  // Advance the recorded clock through gaps. Only display measured snapshots.
   useEffect(() => {
-    if (!enabled || !playing || !recording) return;
-    const next = recording.frames[position + 1];
-    if (!next) {
-      setPosition(0);
-      return;
-    }
-    const ms = Math.max(20, (next.ts - recording.frames[position].ts) / speed);
-    const timer = setTimeout(() => setPosition((v) => v + 1), ms);
-    return () => clearTimeout(timer);
-  }, [enabled, playing, recording, position, speed]);
+    if (!enabled || !recording || !playing || finished || loading) return;
+    let previous = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      const delta = (now - previous) * speed;
+      previous = now;
+      setClock((t) => Math.min(end, t + delta));
+    }, 100);
+    return () => clearInterval(timer);
+  }, [enabled, playing, recording, finished, speed, end, loading]);
+  function seek(t: number) {
+    if (!recording) return;
+    setPlaying(false);
+    setClock(Math.max(recording.frames[0].ts, Math.min(t, end)));
+  }
+  function restart() {
+    if (!recording) return;
+    setClock(recording.frames[0].ts);
+    setPlaying(true);
+  }
   async function selectFault(type: FaultType) {
     const runs =
       index?.runs
@@ -88,33 +109,31 @@ export function useReplay(enabled: boolean) {
       recording.checkouts.filter((c) => c.ts <= now).at(-1) ?? recording.checkouts[0];
     if (checkout) {
       const i = recording.frames.findIndex((f) => f.ts >= checkout.ts);
-      if (i >= 0) setPosition(i);
+      if (i >= 0) seek(recording.frames[i].ts);
       setPlaying(false);
     }
     return checkout ?? null;
   }
   const frame = recording?.frames[position] ?? null;
-  const history =
-    recording && frame
-      ? recording.frames.slice(0, position + 1).filter((f) => f.ts >= frame.ts - 30000)
-      : [];
+  const history = recording && frame ? recording.frames.slice(0, position + 1) : [];
   return {
     index,
     recording,
     frame,
     history,
     position,
-    playing,
+    playing: playing && !finished,
+    clock,
+    seek,
+    finished,
+    clearedAt,
     speed,
     error,
     loading,
     selectFault,
     seekCheckout,
     setSpeed,
-    toggle: () => setPlaying((v) => !v),
-    restart: () => {
-      setPosition(0);
-      setPlaying(true);
-    },
+    toggle: () => (finished ? restart() : setPlaying((v) => !v)),
+    restart,
   };
 }

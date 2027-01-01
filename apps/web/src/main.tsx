@@ -13,6 +13,7 @@ import {
 } from '../../../packages/common/src/schemas';
 import './style.css';
 import './modes.css';
+import { Recovery } from './Recovery';
 import { useReplay } from './replay';
 const API = import.meta.env.VITE_API_URL ?? '';
 const BASE = import.meta.env.BASE_URL;
@@ -85,20 +86,40 @@ const faults: { type: FaultType; name: string; description: string; symbol: stri
     symbol: '▤',
   },
 ];
-function Chart({ samples }: { samples: Sample[] }) {
+function Chart({ samples, replay }: { samples: Sample[]; replay?: ReturnType<typeof useReplay> }) {
+  const run = replay?.recording;
+  const start = run?.frames[0].ts ?? (samples.at(-1)?.ts ?? Date.now()) - 30000;
+  const duration = run ? run.frames[run.frames.length - 1].ts - start : 30000;
+  const x = (time: number) => (660 * (time - start)) / Math.max(1, duration);
+  const markers =
+    run && replay
+      ? [
+          { ts: run.faultStartedAt, color: 'var(--red)', name: 'Fault' },
+          { ts: replay.clearedAt, color: 'var(--amber)', name: 'Cleared' },
+          {
+            ts: run.faultStartedAt + run.recoverySeconds * 1000,
+            color: 'var(--green)',
+            name: 'Recovered',
+          },
+        ]
+      : [];
+
   const lines = [
     { key: 'p95' as const, color: 'var(--cyan)', label: 'p95 latency', unit: 'ms' },
     { key: 'errorRatePct' as const, color: 'var(--red)', label: 'error rate', unit: '%' },
     { key: 'rps' as const, color: 'var(--amber)', label: 'requests/s', unit: 'rps' },
   ];
-  const end = samples.at(-1)?.ts ?? Date.now();
+
   return (
     <>
       <div className="chart">
         <svg
           viewBox="0 0 660 170"
           role="img"
-          aria-label="Last 30 seconds of measured p95 latency, errors and requests per second, normalized separately"
+          aria-label={
+            (run ? 'Full experiment' : 'Last 30 seconds') +
+            ' of measured p95 latency, errors and requests per second, normalized separately'
+          }
         >
           <defs>
             <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
@@ -109,39 +130,67 @@ function Chart({ samples }: { samples: Sample[] }) {
           {[20, 60, 100, 140].map((y) => (
             <line key={y} x1="0" y1={y} x2="660" y2={y} className="grid-line" />
           ))}
-          {samples
-            .filter((s, i) => s.fault && !samples[i - 1]?.fault)
-            .map((s) => (
-              <line
-                key={s.ts}
-                x1={660 - ((end - s.ts) / 30000) * 660}
-                x2={660 - ((end - s.ts) / 30000) * 660}
-                y1="0"
-                y2="150"
-                className="fault-marker"
-              />
-            ))}
+          {!run &&
+            samples
+              .filter((s, i) => s.fault && !samples[i - 1]?.fault)
+              .map((s) => (
+                <line
+                  key={s.ts}
+                  x1={x(s.ts)}
+                  x2={x(s.ts)}
+                  y1="0"
+                  y2="150"
+                  className="fault-marker"
+                />
+              ))}
           {lines.map((l) => {
             const max = Math.max(
               l.key === 'p95' ? 250 : l.key === 'errorRatePct' ? 2 : 25,
-              ...samples.map((s) => s[l.key] ?? 0),
+              ...(run ? run.frames.map((f) => f.metrics) : samples).map((s) => s[l.key] ?? 0),
             );
             const points = samples
               .filter((s) => s[l.key] !== null)
-              .map(
-                (s) =>
-                  `${660 - ((end - s.ts) / 30000) * 660},${145 - ((s[l.key] ?? 0) / max) * 125}`,
-              )
+              .map((s) => `${x(s.ts)},${145 - ((s[l.key] ?? 0) / max) * 125}`)
               .join(' ');
             return (
               <polyline key={l.key} fill="none" stroke={l.color} strokeWidth="2" points={points} />
             );
           })}
+          {markers.map((m) => (
+            <line
+              key={m.name}
+              x1={x(m.ts)}
+              x2={x(m.ts)}
+              y1="6"
+              y2="148"
+              stroke={m.color}
+              strokeDasharray="4 4"
+              strokeWidth="1.6"
+            >
+              <title>{m.name}</title>
+            </line>
+          ))}
+          {run && replay && (
+            <line
+              x1={x(replay.clock)}
+              x2={x(replay.clock)}
+              y1="0"
+              y2="150"
+              stroke="var(--text)"
+              opacity=".65"
+            />
+          )}
           <text x="0" y="166">
-            −30 s
+            {run ? ((start - run.faultStartedAt) / 1000).toFixed(1) + ' s' : '−30 s'}
           </text>
-          <text x="630" y="166">
-            now
+          {run &&
+            [0.25, 0.5, 0.75].map((v) => (
+              <text key={v} x={660 * v} y="166" textAnchor="middle">
+                {((duration * v + start - run.faultStartedAt) / 1000).toFixed(0)} s
+              </text>
+            ))}
+          <text x="659" textAnchor="end" y="166">
+            {run ? ((duration + start - run.faultStartedAt) / 1000).toFixed(1) + ' s' : 'now'}
           </text>
         </svg>
         {!samples.some((s) => s.p95 !== null) && (
@@ -163,8 +212,19 @@ function Chart({ samples }: { samples: Sample[] }) {
           </span>
         ))}
       </div>
+      {!!run && (
+        <div className="marker-key">
+          {markers.map((m) => (
+            <span key={m.name}>
+              <i style={{ borderColor: m.color }} />
+              {m.name} {((m.ts - run.faultStartedAt) / 1000).toFixed(1)} s
+            </span>
+          ))}
+        </div>
+      )}
       <p className="micro">
-        Each series uses its own scale. Values above are measured, never generated.
+        Each line uses its own scale.{' '}
+        {run ? 'Times are relative to the fault.' : 'Values are measured.'}
       </p>
     </>
   );
@@ -515,7 +575,7 @@ function App() {
             </button>
           </div>
         ) : (
-          <span>Recorded experiments · automatic playback</span>
+          <span>Recorded experiments · stops after recovery</span>
         )}
         <span>
           {mode === 'replay'
@@ -535,10 +595,6 @@ function App() {
               {replay.recording
                 ? `${replay.recording.type.replaceAll('_', ' ')} · Kubernetes · ${replay.recording.id} · observed recovery ${replay.recording.recoverySeconds.toFixed(1)} s`
                 : 'Only completed real recordings are published. No synthetic telemetry is generated.'}
-            </p>
-            <p>
-              Plays automatically and loops. These are captured test-system measurements, not your
-              device or internet latency.
             </p>
           </div>
           <div className="player-controls" role="group" aria-label="Playback controls">
@@ -560,10 +616,11 @@ function App() {
                   <path d="m7 3 15 9-15 9z" />
                 )}
               </svg>
-              {replay.playing ? 'Pause replay' : 'Start replay'}
+              {replay.finished ? 'Play again' : replay.playing ? 'Pause replay' : 'Start replay'}
             </button>
             <button
               className="playback-restart"
+              hidden={replay.finished}
               disabled={!replay.recording}
               onClick={replay.restart}
             >
@@ -635,7 +692,7 @@ function App() {
               </a>
             </div>
           )}
-          {recovered && (
+          {mode === 'live' && recovered && (
             <div className="recovery" role="status" aria-live="polite">
               ✓ {recovered.message}
             </div>
@@ -645,13 +702,13 @@ function App() {
               <section className="card chart-card">
                 <div className="section-heading">
                   <h2>
-                    <span className="section-index">01</span> The last 30 seconds
+                    <span className="section-index">01</span>{' '}
+                    {mode === 'replay' ? 'Experiment timeline' : 'The last 30 seconds'}
                   </h2>
-                  <span className="label">
-                    {mode === 'replay' ? 'RECORDED WINDOW' : 'LIVE WINDOW'}
-                  </span>
+                  <span className="label">{mode === 'replay' ? 'FULL REPLAY' : 'LIVE WINDOW'}</span>
                 </div>
-                <Chart samples={samples} />
+                {mode === 'replay' && <Recovery replay={replay} />}
+                <Chart samples={samples} replay={mode === 'replay' ? replay : undefined} />
               </section>
               <section className="card system">
                 <div className="section-heading">
@@ -862,7 +919,13 @@ function App() {
                       className={'fault-button ' + (fault?.type === f.type ? 'active' : '')}
                       disabled={!!disabledReason}
                       key={f.type}
-                      onClick={() => void inject(f.type)}
+                      onClick={() => {
+                        void inject(f.type);
+                        if (mode === 'replay')
+                          document
+                            .querySelector('.chart-card')
+                            ?.scrollIntoView({ block: 'nearest' });
+                      }}
                     >
                       <span className="fault-icon">{f.symbol}</span>
                       <strong>{f.name}</strong>
