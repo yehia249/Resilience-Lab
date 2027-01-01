@@ -7,7 +7,7 @@ permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: github-pages, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VITE_LAB_MODE: replay
       REQUIRE_FULL_RECORDINGS: 'true'
@@ -20,9 +20,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec tsx scripts/validate-recordings.ts
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: pnpm exec playwright test e2e/replay.spec.ts
-        env: { RUN_REPLAY_E2E: 'true', BASE_URL: 'http://127.0.0.1:4173/Resilience-Lab/' }
+        env: { RUN_REPLAY_E2E: 'true', PLAYWRIGHT_CHANNEL: chrome, BASE_URL: 'http://127.0.0.1:4173/Resilience-Lab/' }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: apps/web/dist }

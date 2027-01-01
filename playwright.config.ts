@@ -12,6 +12,10 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 180000,
   workers: 1,
-  use: { baseURL: process.env.BASE_URL ?? 'http://localhost:8088', trace: 'retain-on-failure' },
+  use: {
+    channel: process.env.PLAYWRIGHT_CHANNEL,
+    baseURL: process.env.BASE_URL ?? 'http://localhost:8088',
+    trace: 'retain-on-failure',
+  },
   reporter: [['list'], ['html', { open: 'never' }]],
 });
